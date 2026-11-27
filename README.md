@@ -17,7 +17,7 @@ parameters (`mid`, `buvid`, `share_*`, `spm*`, …) removed. Parameters such as
 ## Install
 
 ```bash
-pip install git+https://github.com/Ovler-Young/efb-b23-expand-middleware
+pip install git+https://github.com/efbfork/efb-b23-expand-middleware
 ```
 
 Then add it to `middlewares` in your profile's `config.yaml`:
