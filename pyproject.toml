@@ -1,0 +1,17 @@
+[project]
+name = "efb-b23-expand-middleware"
+version = "0.1.0"
+description = "Expand Bilibili b23.tv short links in incoming EFB messages before they expire."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["ehforwarderbot>=2.0.0"]
+
+[project.entry-points."ehforwarderbot.middleware"]
+"b23.expand" = "efb_b23_expand:B23ExpandMiddleware"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["efb_b23_expand*"]
