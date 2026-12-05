@@ -9,6 +9,9 @@ link points and swaps in the full `bilibili.com` URL, with sharer tracking
 parameters (`mid`, `buvid`, `share_*`, `spm*`, …) removed. Parameters such as
 `t` (start time) and a page number other than 1 are kept.
 
+Full `bilibili.com` links shared directly (for example from QQ mini-program
+cards) get the same tracking parameters removed, without any network request.
+
 - Works for every slave channel (QQ, WeChat, …).
 - Only messages going to the master channel are changed.
 - If a link cannot be resolved (timeout, unknown code), it is left as is.

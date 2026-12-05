@@ -95,3 +95,31 @@ def test_cache_avoids_second_request(master, mw):
         mw.process_message(make_msg("https://b23.tv/72TNgRY", master))
         mw.process_message(make_msg("b23.tv/72TNgRY", master))
     assert r.call_count == 1
+
+
+def test_full_links_cleaned_without_network(master, mw):
+    text = (
+        "[QQ小程序]世末歌者\n\n"
+        "https://www.bilibili.com/video/BV1oxk4ztEbT?share_medium=android"
+        "&share_source=qq&bbid=XUBE997B53B875CD5EB2F93C24795ACC11D45&ts=1796447999741\n\n"
+        "https://qq.ugcimg.cn/v1/abc/e9vf\n"
+        "（https://m.bilibili.com/opus/1278209948374794265?share_medium=android"
+        "&share_source=qq&bbid=XUD8&ts=1796450992839）看看"
+    )
+    with mock.patch.object(mod, "resolve") as r:
+        msg = mw.process_message(make_msg(text, master))
+    r.assert_not_called()
+    assert msg.text == (
+        "[QQ小程序]世末歌者\n\n"
+        "https://www.bilibili.com/video/BV1oxk4ztEbT\n\n"
+        "https://qq.ugcimg.cn/v1/abc/e9vf\n"
+        "（https://m.bilibili.com/opus/1278209948374794265）看看"
+    )
+
+
+def test_clean_full_link_keeps_trailing_punctuation_and_untracked_links(master, mw):
+    text = "see https://www.bilibili.com/video/BV1x?t=12&spm_id_from=a. and https://www.bilibili.com/video/BV1y?t=5"
+    msg = mw.process_message(make_msg(text, master))
+    assert msg.text == (
+        "see https://www.bilibili.com/video/BV1x?t=12. and https://www.bilibili.com/video/BV1y?t=5"
+    )

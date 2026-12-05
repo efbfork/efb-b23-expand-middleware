@@ -2,8 +2,9 @@
 
 b23.tv links stop working after a while (a month to a year), so links in
 chat history turn into 404s. This middleware resolves each short link when
-the message arrives and puts the full bilibili.com URL in its place, with
-the sharer's tracking parameters removed.
+the message arrives and puts the full bilibili.com URL in its place. The
+sharer's tracking parameters are removed from every bilibili.com link,
+whether it came from a short link or was shared in full.
 """
 
 from __future__ import annotations
@@ -21,13 +22,18 @@ from ehforwarderbot.message import LinkAttribute, Substitutions
 from ehforwarderbot.middleware import Middleware
 from ehforwarderbot.types import InstanceID
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 log = logging.getLogger(__name__)
 
 SHORT_LINK_RE = re.compile(
     r"(?:https?://)?(?:b23\.tv|bili2233\.cn)/[0-9A-Za-z]+(?![0-9A-Za-z/])"
 )
+
+# Full bilibili.com links; trailing sentence punctuation is trimmed off.
+FULL_LINK_RE = re.compile(r"https?://(?:[\w-]+\.)*bilibili\.com(?:/[!-~]*)?")
+LINK_RE = re.compile(f"{SHORT_LINK_RE.pattern}|{FULL_LINK_RE.pattern}")
+TRAILING_PUNCT = ".,;:!?)]}>'\""
 
 TIMEOUT_SECONDS = 5.0
 MAX_HOPS = 3
@@ -74,13 +80,16 @@ def clean_url(url: str) -> str:
     host = (parts.hostname or "").lower()
     if not (host == "bilibili.com" or host.endswith(".bilibili.com")):
         return url
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
     query = [
         (k, v)
-        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        for k, v in pairs
         if k not in TRACKING_PARAMS
         and not k.startswith(TRACKING_PREFIXES)
         and not (k == "p" and v == "1")
     ]
+    if len(query) == len(pairs):
+        return url
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 
@@ -137,6 +146,15 @@ class B23ExpandMiddleware(Middleware):
                     self._cache.popitem(last=False)
         return full
 
+    def _rewrite_link(self, link: str) -> str | None:
+        """Return the replacement for one link, or None to leave it alone."""
+        if SHORT_LINK_RE.fullmatch(link):
+            return self._expand(link)
+        if FULL_LINK_RE.fullmatch(link):
+            cleaned = clean_url(link)
+            return cleaned if cleaned != link else None
+        return None
+
     def process_message(self, message: Message) -> Message | None:
         if message.deliver_to is not coordinator.master:
             return message
@@ -144,12 +162,8 @@ class B23ExpandMiddleware(Middleware):
             if message.text:
                 self._rewrite_text(message)
             attrs = message.attributes
-            if (
-                isinstance(attrs, LinkAttribute)
-                and attrs.url
-                and SHORT_LINK_RE.fullmatch(attrs.url)
-            ):
-                attrs.url = self._expand(attrs.url) or attrs.url
+            if isinstance(attrs, LinkAttribute) and attrs.url:
+                attrs.url = self._rewrite_link(attrs.url) or attrs.url
         except Exception:
             log.exception("Failed to expand short links in message %s", message.uid)
         return message
@@ -158,18 +172,15 @@ class B23ExpandMiddleware(Middleware):
         text = message.text
         subs = message.substitutions or {}
         # Never touch a link that overlaps an @-mention range.
-        spans = [
-            m
-            for m in SHORT_LINK_RE.finditer(text)
-            if not any(a < m.end() and m.start() < b for a, b in subs)
-        ]
-        if not spans:
-            return
         replacements: list[tuple[int, int, str]] = []
-        for m in spans:
-            full = self._expand(m.group(0))
-            if full:
-                replacements.append((m.start(), m.end(), full))
+        for m in LINK_RE.finditer(text):
+            link = m.group(0).rstrip(TRAILING_PUNCT)
+            start, end = m.start(), m.start() + len(link)
+            if any(a < end and start < b for a, b in subs):
+                continue
+            new = self._rewrite_link(link)
+            if new:
+                replacements.append((start, end, new))
         if not replacements:
             return
 
