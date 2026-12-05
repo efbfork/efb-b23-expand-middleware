@@ -123,3 +123,9 @@ def test_clean_full_link_keeps_trailing_punctuation_and_untracked_links(master, 
     assert msg.text == (
         "see https://www.bilibili.com/video/BV1x?t=12. and https://www.bilibili.com/video/BV1y?t=5"
     )
+
+
+def test_link_attribute_full_url_cleaned(master, mw):
+    attrs = LinkAttribute(title="t", url=REDIRECT)
+    msg = mw.process_message(make_msg("", master, attributes=attrs))
+    assert msg.attributes.url == FULL

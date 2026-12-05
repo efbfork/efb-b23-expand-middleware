@@ -30,10 +30,20 @@ SHORT_LINK_RE = re.compile(
     r"(?:https?://)?(?:b23\.tv|bili2233\.cn)/[0-9A-Za-z]+(?![0-9A-Za-z/])"
 )
 
-# Full bilibili.com links; trailing sentence punctuation is trimmed off.
-FULL_LINK_RE = re.compile(r"https?://(?:[\w-]+\.)*bilibili\.com(?:/[!-~]*)?")
-LINK_RE = re.compile(f"{SHORT_LINK_RE.pattern}|{FULL_LINK_RE.pattern}")
+# One pass finds both kinds; the named group says which one matched.
+# Trailing sentence punctuation is trimmed off full links afterwards.
+LINK_RE = re.compile(
+    rf"(?P<short>{SHORT_LINK_RE.pattern})"
+    r"|(?P<full>https?://(?:[\w-]+\.)*bilibili\.com(?:/[!-~]*)?)"
+)
 TRAILING_PUNCT = ".,;:!?)]}>'\""
+# Cheap substring test so messages without any Bilibili link skip the regex.
+LINK_HOSTS = ("bilibili.com", "b23.tv", "bili2233.cn")
+
+
+def _may_have_link(text: str) -> bool:
+    return any(host in text for host in LINK_HOSTS)
+
 
 TIMEOUT_SECONDS = 5.0
 MAX_HOPS = 3
@@ -146,24 +156,31 @@ class B23ExpandMiddleware(Middleware):
                     self._cache.popitem(last=False)
         return full
 
-    def _rewrite_link(self, link: str) -> str | None:
+    def _rewrite_link(self, link: str, short: bool) -> str | None:
         """Return the replacement for one link, or None to leave it alone."""
-        if SHORT_LINK_RE.fullmatch(link):
+        if short:
             return self._expand(link)
-        if FULL_LINK_RE.fullmatch(link):
-            cleaned = clean_url(link)
-            return cleaned if cleaned != link else None
-        return None
+        cleaned = clean_url(link)
+        return cleaned if cleaned != link else None
 
     def process_message(self, message: Message) -> Message | None:
         if message.deliver_to is not coordinator.master:
             return message
         try:
-            if message.text:
+            if message.text and _may_have_link(message.text):
                 self._rewrite_text(message)
             attrs = message.attributes
-            if isinstance(attrs, LinkAttribute) and attrs.url:
-                attrs.url = self._rewrite_link(attrs.url) or attrs.url
+            if (
+                isinstance(attrs, LinkAttribute)
+                and attrs.url
+                and _may_have_link(attrs.url)
+            ):
+                m = LINK_RE.fullmatch(attrs.url)
+                if m:
+                    new = self._rewrite_link(
+                        attrs.url, short=m.group("short") is not None
+                    )
+                    attrs.url = new or attrs.url
         except Exception:
             log.exception("Failed to expand short links in message %s", message.uid)
         return message
@@ -174,11 +191,12 @@ class B23ExpandMiddleware(Middleware):
         # Never touch a link that overlaps an @-mention range.
         replacements: list[tuple[int, int, str]] = []
         for m in LINK_RE.finditer(text):
-            link = m.group(0).rstrip(TRAILING_PUNCT)
+            short = m.group("short") is not None
+            link = m.group(0) if short else m.group(0).rstrip(TRAILING_PUNCT)
             start, end = m.start(), m.start() + len(link)
             if any(a < end and start < b for a, b in subs):
                 continue
-            new = self._rewrite_link(link)
+            new = self._rewrite_link(link, short)
             if new:
                 replacements.append((start, end, new))
         if not replacements:
