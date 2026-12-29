@@ -78,7 +78,7 @@ TRACKING_PREFIXES = ("share_", "spm_", "from_")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
+    def redirect_request(self, *args, **kwargs) -> None:
         return None
 
 
@@ -134,7 +134,7 @@ class B23ExpandMiddleware(Middleware):
     middleware_name = "Bilibili Short Link Expander"
     __version__ = __version__
 
-    def __init__(self, instance_id: InstanceID | None = None):
+    def __init__(self, instance_id: InstanceID | None = None) -> None:
         super().__init__(instance_id)
         self._cache: OrderedDict[str, str] = OrderedDict()
         self._lock = threading.Lock()
