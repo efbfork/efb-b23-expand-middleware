@@ -15,12 +15,14 @@ import threading
 import urllib.error
 import urllib.request
 from collections import OrderedDict
+from collections.abc import Mapping
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from ehforwarderbot import Message, coordinator
+from ehforwarderbot.chat import Chat, ChatMember
 from ehforwarderbot.message import LinkAttribute, Substitutions
 from ehforwarderbot.middleware import Middleware
-from ehforwarderbot.types import InstanceID
+from ehforwarderbot.types import InstanceID, ModuleID
 
 __version__ = "0.2.0"
 
@@ -77,7 +79,7 @@ TRACKING_PREFIXES = ("share_", "spm_", "from_")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
         return None
 
 
@@ -129,11 +131,11 @@ def resolve(short: str) -> str | None:
 
 
 class B23ExpandMiddleware(Middleware):
-    middleware_id = "b23.expand"
+    middleware_id = ModuleID("b23.expand")
     middleware_name = "Bilibili Short Link Expander"
     __version__ = __version__
 
-    def __init__(self, instance_id: InstanceID | None = None):
+    def __init__(self, instance_id: InstanceID | None = None) -> None:
         super().__init__(instance_id)
         self._cache: OrderedDict[str, str] = OrderedDict()
         self._lock = threading.Lock()
@@ -187,7 +189,7 @@ class B23ExpandMiddleware(Middleware):
 
     def _rewrite_text(self, message: Message) -> None:
         text = message.text
-        subs = message.substitutions or {}
+        subs: Mapping[tuple[int, int], Chat | ChatMember] = message.substitutions or {}
         # Never touch a link that overlaps an @-mention range.
         replacements: list[tuple[int, int, str]] = []
         for m in LINK_RE.finditer(text):
@@ -202,7 +204,9 @@ class B23ExpandMiddleware(Middleware):
         if not replacements:
             return
 
-        out, pos, shifts = [], 0, []
+        out: list[str] = []
+        pos = 0
+        shifts: list[tuple[int, int]] = []
         for start, end, full in replacements:
             out.append(text[pos:start])
             out.append(full)
@@ -212,7 +216,7 @@ class B23ExpandMiddleware(Middleware):
         message.text = "".join(out)
 
         if subs:
-            moved: dict[tuple[int, int], object] = {}
+            moved: dict[tuple[int, int], Chat | ChatMember] = {}
             for (a, b), chat in subs.items():
                 d = sum(delta for end, delta in shifts if end <= a)
                 moved[(a + d, b + d)] = chat
