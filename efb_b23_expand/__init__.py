@@ -15,6 +15,7 @@ import threading
 import urllib.error
 import urllib.request
 from collections import OrderedDict
+from collections.abc import Mapping
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from ehforwarderbot import Message, coordinator
@@ -78,7 +79,7 @@ TRACKING_PREFIXES = ("share_", "spm_", "from_")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs) -> None:
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
         return None
 
 
@@ -188,7 +189,7 @@ class B23ExpandMiddleware(Middleware):
 
     def _rewrite_text(self, message: Message) -> None:
         text = message.text
-        subs = message.substitutions or {}
+        subs: Mapping[tuple[int, int], Chat | ChatMember] = message.substitutions or {}
         # Never touch a link that overlaps an @-mention range.
         replacements: list[tuple[int, int, str]] = []
         for m in LINK_RE.finditer(text):
@@ -203,7 +204,9 @@ class B23ExpandMiddleware(Middleware):
         if not replacements:
             return
 
-        out, pos, shifts = [], 0, []
+        out: list[str] = []
+        pos = 0
+        shifts: list[tuple[int, int]] = []
         for start, end, full in replacements:
             out.append(text[pos:start])
             out.append(full)
