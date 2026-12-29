@@ -29,3 +29,11 @@ Then add it to `middlewares` in your profile's `config.yaml`:
 middlewares:
   - b23.expand
 ```
+
+## Development
+
+```bash
+uv sync
+uv run pytest
+uv run pyrefly check
+```

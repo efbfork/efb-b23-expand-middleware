@@ -18,9 +18,10 @@ from collections import OrderedDict
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from ehforwarderbot import Message, coordinator
+from ehforwarderbot.chat import Chat, ChatMember
 from ehforwarderbot.message import LinkAttribute, Substitutions
 from ehforwarderbot.middleware import Middleware
-from ehforwarderbot.types import InstanceID
+from ehforwarderbot.types import InstanceID, ModuleID
 
 __version__ = "0.2.0"
 
@@ -129,7 +130,7 @@ def resolve(short: str) -> str | None:
 
 
 class B23ExpandMiddleware(Middleware):
-    middleware_id = "b23.expand"
+    middleware_id = ModuleID("b23.expand")
     middleware_name = "Bilibili Short Link Expander"
     __version__ = __version__
 
@@ -212,7 +213,7 @@ class B23ExpandMiddleware(Middleware):
         message.text = "".join(out)
 
         if subs:
-            moved: dict[tuple[int, int], object] = {}
+            moved: dict[tuple[int, int], Chat | ChatMember] = {}
             for (a, b), chat in subs.items():
                 d = sum(delta for end, delta in shifts if end <= a)
                 moved[(a + d, b + d)] = chat
