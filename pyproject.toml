@@ -3,7 +3,7 @@ name = "efb-b23-expand-middleware"
 version = "0.2.0"
 description = "Expand Bilibili b23.tv short links in incoming EFB messages before they expire."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = ["ehforwarderbot>=2.0.0"]
 
 [project.entry-points."ehforwarderbot.middleware"]
@@ -20,12 +20,9 @@ build-backend = "setuptools.build_meta"
 include = ["efb_b23_expand*"]
 
 [tool.pyrefly]
-python-version = "3.12"  # where the server is going; the code still has to run on 3.10
+python-version = "3.12"
 preset = "strict"
 project-includes = ["efb_b23_expand", "tests"]
-
-[tool.pyrefly.errors]
-missing-override-decorator = false  # typing.override exists from Python 3.12
 
 # Tests hand stand-ins to typed code on purpose; "basic" still finds names, imports and syntax that are wrong.
 [[tool.pyrefly.sub-config]]

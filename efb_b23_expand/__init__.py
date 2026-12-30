@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from collections import OrderedDict
 from collections.abc import Mapping
+from typing import override
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from ehforwarderbot import Message, coordinator
@@ -79,6 +80,7 @@ TRACKING_PREFIXES = ("share_", "spm_", "from_")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    @override
     def redirect_request(self, *args: object, **kwargs: object) -> None:
         return None
 
@@ -165,6 +167,7 @@ class B23ExpandMiddleware(Middleware):
         cleaned = clean_url(link)
         return cleaned if cleaned != link else None
 
+    @override
     def process_message(self, message: Message) -> Message | None:
         if message.deliver_to is not coordinator.master:
             return message
